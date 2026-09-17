@@ -1,0 +1,59 @@
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  font-size: 14px;
+  overscroll-behavior: none;
+}
+
+button,
+input,
+select {
+  font-family: inherit;
+  color: inherit;
+}
+
+#app {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  min-height: 320px;
+}
+
+.content {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  /* Extra top padding clears the always-visible settings gear (absolutely
+     positioned in the top-right corner) so it never overlaps the paste
+     input / submit button of the first panel. */
+  padding: 40px 14px 14px;
+  gap: 10px;
+}
+
+body.mode-popup #app {
+  width: 360px;
+  height: 440px;
+}
+
+body.mode-sidebar #app {
+  width: 100%;
+  height: 100vh;
+}
+
+@media (max-width: 260px) {
+  .content {
+    padding: 36px 8px 8px;
+    gap: 6px;
+  }
+}

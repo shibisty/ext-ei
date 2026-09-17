@@ -1,0 +1,555 @@
+:root {
+  --bg: #111318;
+  --bg-elevated: #171a21;
+  --border: #2a2e38;
+  --border-hover: #3a3f4c;
+  --text: #e7e9ee;
+  --text-dim: #9aa0ac;
+  --accent: #63b3ff;
+  --accent-dim: #2c517a;
+  --danger: #ff8080;
+  --radius: 12px;
+  --radius-sm: 8px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-size: 14px;
+}
+
+#app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  min-height: 320px;
+  padding: 14px;
+  gap: 10px;
+}
+
+/* --- Compact bar (shown once content exists, controls collapsed) --- */
+
+#compact-bar {
+  display: flex;
+  justify-content: flex-end;
+  flex-shrink: 0;
+}
+
+#compact-bar[hidden] {
+  display: none;
+}
+
+#add-new-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text);
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+#add-new-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+#add-new-btn svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* --- Insert controls (form / divider / upload button) --- */
+
+#insert-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex-shrink: 0;
+  position: relative;
+}
+
+#insert-controls[hidden] {
+  display: none;
+}
+
+#close-controls-btn {
+  display: none;
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text-dim);
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 1;
+}
+
+#close-controls-btn:hover {
+  color: var(--text);
+  border-color: var(--border-hover);
+}
+
+#close-controls-btn svg {
+  width: 11px;
+  height: 11px;
+}
+
+/* Only meaningful (and only shown) once content exists and controls were
+   re-opened via "+ Add new" — with no content yet there's nothing to
+   collapse back to, so the form just stays open. */
+#app.has-content.controls-open #close-controls-btn {
+  display: flex;
+}
+
+/* Once something is inserted, collapse the paste/upload form so the
+   preview gets the useful space — until the user taps "+ Add new" or
+   clears the current item. */
+#app.has-content:not(.controls-open) #insert-controls {
+  display: none;
+}
+
+#app:not(.has-content) #compact-bar {
+  display: none;
+}
+
+#app.controls-open #compact-bar {
+  display: none;
+}
+
+#embed-form {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.input-row {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+}
+
+.input-row svg {
+  position: absolute;
+  left: 10px;
+  width: 16px;
+  height: 16px;
+  color: var(--text-dim);
+  pointer-events: none;
+}
+
+#embed-input {
+  width: 100%;
+  padding: 10px 12px 10px 32px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text);
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+
+#embed-input::placeholder {
+  color: var(--text-dim);
+}
+
+#embed-input:focus {
+  border-color: var(--accent);
+}
+
+#submit-btn {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+#submit-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+#submit-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+.divider-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-dim);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  flex-shrink: 0;
+}
+
+.divider-row::before,
+.divider-row::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+#upload-btn {
+  align-self: center;
+  flex-shrink: 0;
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--accent-dim);
+  background: transparent;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  transition: background 0.15s ease;
+}
+
+#upload-btn:hover {
+  background: rgba(99, 179, 255, 0.08);
+}
+
+#upload-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+#error {
+  color: var(--danger);
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+#error[hidden] {
+  display: none;
+}
+
+#dropzone {
+  flex: 1;
+  min-height: 0;
+  border: 1.5px dashed var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-elevated);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+#dropzone.drag-active {
+  border-color: var(--accent);
+  background: rgba(99, 179, 255, 0.06);
+}
+
+#empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-dim);
+  text-align: center;
+  padding: 24px;
+}
+
+#empty-state[hidden] {
+  display: none !important;
+}
+
+#empty-state svg {
+  width: 40px;
+  height: 40px;
+  opacity: 0.5;
+  margin-bottom: 4px;
+}
+
+#empty-state .title {
+  color: var(--text);
+  font-weight: 600;
+  font-size: 13px;
+}
+
+#empty-state .subtitle {
+  font-size: 12px;
+  max-width: 220px;
+}
+
+#preview {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+}
+
+#preview[hidden] {
+  display: none;
+}
+
+.preview-media {
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: var(--radius-sm);
+  border: none;
+  background: #000;
+}
+
+video.preview-media {
+  object-fit: contain;
+  width: auto;
+  height: auto;
+}
+
+/* --- Image viewer: wheel-to-zoom, drag-to-pan --- */
+
+.image-viewer {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  cursor: grab;
+  touch-action: none;
+  background: #000;
+}
+
+.image-viewer.zoomed {
+  cursor: grab;
+}
+
+.image-viewer.dragging {
+  cursor: grabbing;
+}
+
+.image-viewer img.preview-media {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  transform-origin: center center;
+  will-change: transform;
+  user-select: none;
+  -webkit-user-drag: none;
+  pointer-events: none;
+}
+
+.zoom-hint {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  color: var(--text-dim);
+  font-size: 10px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.image-viewer:hover .zoom-hint {
+  opacity: 1;
+}
+
+iframe.preview-media {
+  width: 100%;
+  height: 100%;
+  border: none;
+}
+
+.doc-frame {
+  width: 100%;
+  height: 100%;
+}
+
+.audio-wrap {
+  width: 100%;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  background: var(--bg-elevated);
+}
+
+.audio-label {
+  font-size: 13px;
+  color: var(--text-dim);
+  word-break: break-all;
+  text-align: center;
+}
+
+audio {
+  width: 100%;
+}
+
+.doc-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 24px;
+  color: var(--text);
+}
+
+.doc-icon {
+  font-size: 40px;
+}
+
+.doc-name {
+  font-size: 13px;
+  color: var(--text-dim);
+  word-break: break-all;
+  text-align: center;
+  max-width: 260px;
+}
+
+.doc-open {
+  color: var(--accent);
+  text-decoration: none;
+  font-size: 13px;
+  padding: 6px 14px;
+  border: 1px solid var(--accent-dim);
+  border-radius: 999px;
+}
+
+.doc-open:hover {
+  background: rgba(99, 179, 255, 0.08);
+}
+
+button.doc-open {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.doc-card .doc-hint {
+  font-size: 11px;
+  color: var(--text-dim);
+  max-width: 240px;
+  text-align: center;
+}
+
+#footer-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-shrink: 0;
+  min-height: 20px;
+}
+
+#preview-label {
+  font-size: 11px;
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 75%;
+}
+
+#preview-label[hidden] {
+  display: none;
+}
+
+#clear-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 11px;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+#clear-btn:hover {
+  color: var(--danger);
+  background: rgba(255, 128, 128, 0.08);
+}
+
+#clear-btn[hidden] {
+  display: none;
+}
+
+/* --- Responsive adaptation to window/panel size --- */
+
+/* Narrow popup (default browser action popup) */
+body.mode-popup #app {
+  width: 340px;
+  height: 420px;
+}
+
+/* Sidebar: fill whatever width/height the side panel gives us */
+body.mode-sidebar #app {
+  width: 100%;
+  height: 100vh;
+}
+
+/* When the sidebar is made very narrow, drop some paddings/labels */
+@media (max-width: 260px) {
+  #app {
+    padding: 8px;
+    gap: 6px;
+  }
+  #upload-btn span {
+    display: none;
+  }
+  #empty-state .subtitle {
+    display: none;
+  }
+}
+
+/* When the panel is tall, let the preview breathe more */
+@media (min-height: 700px) {
+  #empty-state svg {
+    width: 56px;
+    height: 56px;
+  }
+}
+
+/* Very short windows: shrink the empty state so controls stay visible */
+@media (max-height: 360px) {
+  #empty-state svg {
+    width: 28px;
+    height: 28px;
+  }
+  #empty-state .subtitle {
+    display: none;
+  }
+}

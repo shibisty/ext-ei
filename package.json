@@ -1,0 +1,28 @@
+{
+  "name": "embed-inserter",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Browser extension for inserting and previewing images, video, audio, iframes, links and files in a side panel/sidebar.",
+  "scripts": {
+    "dev": "vite build --watch --mode chrome",
+    "build": "npm run build:chrome && npm run build:firefox",
+    "build:chrome": "vite build --mode chrome",
+    "build:firefox": "vite build --mode firefox",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/archiver": "^8.0.0",
+    "@types/chrome": "^0.0.278",
+    "@types/node": "^22.20.3",
+    "archiver": "^8.0.0",
+    "fake-indexeddb": "^6.2.5",
+    "jsdom": "^25.0.1",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.11",
+    "vitest": "^2.1.8"
+  }
+}

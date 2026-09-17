@@ -1,0 +1,911 @@
+/* --- Settings toggle (always visible, top-right corner) --- */
+
+.settings-toggle-btn {
+  position: absolute;
+  top: 10px;
+  inset-inline-end: 10px;
+  z-index: 5;
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+
+.settings-toggle-btn:hover {
+  color: var(--accent);
+  border-color: var(--accent-dim);
+}
+
+.settings-toggle-btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* Sits just to the left of the settings gear; hidden by default and shown
+   only while some panel has a slide waiting on a re-granted file handle
+   permission — see `App.updateReconnectAllVisibility`. */
+.reconnect-all-btn {
+  position: absolute;
+  top: 10px;
+  inset-inline-end: 42px;
+  z-index: 5;
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+
+.reconnect-all-btn:hover {
+  color: var(--accent);
+  border-color: var(--accent-dim);
+}
+
+.reconnect-all-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.reconnect-all-btn[hidden] {
+  display: none;
+}
+
+#app.settings-open .content {
+  display: none;
+}
+
+#app.settings-open .settings-toggle-btn,
+#app.settings-open .reconnect-all-btn {
+  display: none;
+}
+
+/* --- Settings panel --- */
+
+.settings-panel {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-overlay);
+  z-index: 10;
+}
+
+.settings-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.settings-back-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.settings-back-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.settings-back-btn svg {
+  width: 13px;
+  height: 13px;
+}
+
+.settings-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.settings-body {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  overflow: auto;
+}
+
+.settings-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.settings-label {
+  font-size: 12px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.settings-select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+/* --- Split view (1 vs 2 windows) --- */
+
+.split-view {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.split-slot {
+  min-height: 60px;
+  display: flex;
+  overflow: hidden;
+}
+
+.split-slot.single {
+  flex: 1;
+  min-height: 0;
+}
+
+.split-slot-top,
+.split-slot-bottom {
+  flex: 1 1 50%;
+}
+
+.split-divider {
+  flex-shrink: 0;
+  height: 10px;
+  margin: 2px 0;
+  border-radius: 999px;
+  background: transparent;
+  cursor: row-resize;
+  position: relative;
+  touch-action: none;
+}
+
+.split-divider::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 32px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--text-dim);
+  transform: translate(-50%, -50%);
+  opacity: 0.6;
+}
+
+.split-divider:hover,
+.split-divider.dragging {
+  background: var(--accent-dim);
+}
+
+.split-divider:hover::before,
+.split-divider.dragging::before {
+  background: var(--accent);
+  opacity: 1;
+}
+
+.split-divider:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* --- Panel (one insertion slot) --- */
+
+.panel {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Overlaid in the dropzone's top-right corner (see build() in panel.ts) so
+   it never takes a row of its own away from the preview/slideshow area —
+   same treatment as the loop toggle and the carousel bar. */
+.compact-bar {
+  position: absolute;
+  top: 8px;
+  inset-inline-end: 8px;
+  z-index: 3;
+}
+
+.compact-bar[hidden] {
+  display: none;
+}
+
+.add-new-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.add-new-btn:hover {
+  border-color: var(--accent);
+  background: rgba(0, 0, 0, 0.7);
+}
+
+.add-new-btn svg {
+  width: 13px;
+  height: 13px;
+}
+
+.insert-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.panel.has-content:not(.controls-open) .insert-controls {
+  display: none;
+}
+
+.panel:not(.has-content) .compact-bar {
+  display: none;
+}
+
+.panel.controls-open .compact-bar {
+  display: none;
+}
+
+.embed-form {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.input-row {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+}
+
+.input-row svg {
+  position: absolute;
+  inset-inline-start: 10px;
+  width: 16px;
+  height: 16px;
+  color: var(--text-dim);
+  pointer-events: none;
+}
+
+.embed-input {
+  width: 100%;
+  padding-block: 10px;
+  padding-inline-start: 32px;
+  padding-inline-end: 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text);
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+
+.embed-input::placeholder {
+  color: var(--text-dim);
+}
+
+.embed-input:focus {
+  border-color: var(--accent);
+}
+
+.submit-btn {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.submit-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.submit-btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+.panel-error {
+  color: var(--danger);
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.panel-error[hidden] {
+  display: none;
+}
+
+.dropzone {
+  flex: 1;
+  min-height: 0;
+  border: 1.5px dashed var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-elevated);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.dropzone.drag-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  color: var(--text-dim);
+  text-align: center;
+  padding: 20px;
+  cursor: pointer;
+  border-radius: var(--radius);
+  transition: color 0.15s ease;
+}
+
+.empty-state:hover {
+  color: var(--text);
+}
+
+.empty-state:hover svg {
+  opacity: 0.75;
+}
+
+.empty-state[hidden] {
+  display: none;
+}
+
+.empty-state svg {
+  width: 36px;
+  height: 36px;
+  opacity: 0.5;
+  margin-bottom: 4px;
+  transition: opacity 0.15s ease;
+}
+
+.empty-state .title {
+  color: var(--text);
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.empty-state .subtitle {
+  font-size: 12px;
+  max-width: 220px;
+}
+
+.preview {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+}
+
+.preview[hidden] {
+  display: none;
+}
+
+/* --- Carousel bar (shown only when a slot holds more than one item) --- */
+
+.carousel-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 10px;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.55), transparent);
+  opacity: 1;
+  transition: opacity 0.2s ease;
+}
+
+.carousel-bar[hidden] {
+  display: none;
+}
+
+/* Auto-hidden while the cursor is off this panel, or hasn't moved over it
+   for a moment — see `setupIdleNav` in panel.ts. `pointer-events: none`
+   keeps a hidden dot/prev/next from intercepting a click meant for
+   whatever's underneath it. */
+.carousel-bar.nav-idle {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.carousel-nav,
+.carousel-play {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.carousel-nav:hover,
+.carousel-play:hover {
+  border-color: var(--accent);
+}
+
+.carousel-nav svg,
+.carousel-play svg {
+  width: 13px;
+  height: 13px;
+}
+
+.carousel-dots {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 4px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.carousel-dot {
+  width: 6px;
+  height: 6px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.4);
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.carousel-dot:hover {
+  background: rgba(255, 255, 255, 0.7);
+}
+
+.carousel-dot.active {
+  background: #fff;
+  transform: scale(1.3);
+}
+
+.preview-media {
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: var(--radius-sm);
+  border: none;
+  background: #000;
+}
+
+/* --- Video + loop toggle --- */
+
+.video-wrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: transparent;
+}
+
+.video-el {
+  object-fit: contain;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.loop-toggle {
+  position: absolute;
+  bottom: 44px;
+  inset-inline-end: 8px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.loop-toggle svg {
+  width: 15px;
+  height: 15px;
+}
+
+.loop-toggle:hover {
+  border-color: var(--accent);
+}
+
+.loop-toggle.active {
+  background: var(--accent);
+  color: #08131f;
+  border-color: var(--accent);
+}
+
+/* --- Image viewer: wheel-to-zoom, drag-to-pan --- */
+
+.image-viewer {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  cursor: grab;
+  touch-action: none;
+  overscroll-behavior: contain;
+  user-select: none;
+  background: #000;
+}
+
+.image-viewer.dragging {
+  cursor: grabbing;
+}
+
+.image-viewer img.preview-media {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  transform-origin: center center;
+  will-change: transform;
+  user-select: none;
+  -webkit-user-drag: none;
+  pointer-events: none;
+}
+
+.zoom-hint {
+  position: absolute;
+  bottom: 8px;
+  inset-inline-end: 8px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #d8dbe2;
+  font-size: 10px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.image-viewer:hover .zoom-hint {
+  opacity: 1;
+}
+
+iframe.preview-media {
+  width: 100%;
+  height: 100%;
+  border: none;
+}
+
+.doc-frame {
+  width: 100%;
+  height: 100%;
+}
+
+.audio-wrap {
+  width: 100%;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  background: var(--bg-elevated);
+}
+
+.audio-label {
+  font-size: 13px;
+  color: var(--text-dim);
+  word-break: break-all;
+  text-align: center;
+}
+
+audio {
+  width: 100%;
+}
+
+.doc-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 20px;
+  color: var(--text);
+}
+
+.doc-icon {
+  font-size: 36px;
+}
+
+.doc-name {
+  font-size: 13px;
+  color: var(--text-dim);
+  word-break: break-all;
+  text-align: center;
+  max-width: 260px;
+}
+
+.doc-open {
+  color: var(--accent);
+  text-decoration: none;
+  font-size: 13px;
+  padding: 6px 14px;
+  border: 1px solid var(--accent-dim);
+  border-radius: 999px;
+  font-family: inherit;
+  cursor: pointer;
+  background: transparent;
+}
+
+.doc-open:hover {
+  background: var(--accent-soft);
+}
+
+.doc-card .doc-hint {
+  font-size: 11px;
+  color: var(--text-dim);
+  max-width: 240px;
+  text-align: center;
+}
+
+/* Shown the instant a slide's metadata is known but its bytes are still
+   being re-read from disk (see `isUnhydrated` in panel.ts) — a brief,
+   deliberately understated placeholder rather than a blank panel. */
+.loading-card .doc-icon {
+  opacity: 0.5;
+  animation: loading-pulse 1.2s ease-in-out infinite;
+}
+
+.loading-card .doc-name {
+  opacity: 0.7;
+}
+
+.loading-spinner {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  animation: loading-spin 0.7s linear infinite;
+}
+
+@keyframes loading-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.7;
+  }
+}
+
+@keyframes loading-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading-card .doc-icon {
+    animation: none;
+  }
+  .loading-spinner {
+    animation: none;
+  }
+}
+
+.text-preview {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 14px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: var(--bg-elevated);
+  color: var(--text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  border-radius: var(--radius-sm);
+  box-sizing: border-box;
+  /* File contents (code, logs, config) are conventionally LTR regardless of
+     the UI language, so this is pinned rather than mirrored under `dir="rtl"`. */
+  direction: ltr;
+  text-align: left;
+}
+
+.footer-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-shrink: 0;
+  min-height: 14px;
+}
+
+.preview-label {
+  font-size: 11px;
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 55%;
+}
+
+.preview-label[hidden] {
+  display: none;
+}
+
+.footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.footer-action-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  padding: 4px 6px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.footer-action-btn svg {
+  width: 13px;
+  height: 13px;
+}
+
+.footer-action-btn:hover {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* The edit button while it's doubling as the replace form's close/cancel
+   control (see `setReplacing` in panel.ts) — kept visually "pressed" so
+   its icon swapping to an X reads as a state change, not a different
+   action appearing in the same spot. */
+.footer-action-btn.active {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.footer-action-btn[hidden] {
+  display: none;
+}
+
+.clear-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 11px;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+.clear-btn:hover {
+  color: var(--danger);
+  background: rgba(255, 128, 128, 0.08);
+}
+
+.clear-btn[hidden] {
+  display: none;
+}
+
+/* --- Responsive adaptation to window/panel size --- */
+
+@media (max-width: 260px) {
+  .empty-state .subtitle {
+    display: none;
+  }
+}
+
+@media (min-height: 700px) {
+  .empty-state svg {
+    width: 52px;
+    height: 52px;
+  }
+}
+
+@media (max-height: 360px) {
+  .empty-state svg {
+    width: 26px;
+    height: 26px;
+  }
+  .empty-state .subtitle {
+    display: none;
+  }
+}
+
+/* --- Right-to-left languages (Arabic, Hebrew, Persian) ---
+   Most of the layout mirrors for free: plain `flex-direction: row` reverses
+   under `dir="rtl"` by spec, and the `inset-inline-*`/`padding-inline-*`
+   properties used throughout this file (settings gear, add-new/replace/
+   remove overlays, loop toggle, zoom hint, the paste-form icon) follow the
+   page direction automatically. The two things that don't flip on their
+   own are directional arrow icons — mirror only the ones that represent
+   moving forward/back through a flow (the settings "back" chevron, the
+   paste-form submit arrow). The carousel's prev/next chevrons and the
+   play/pause triangle are left as-is: carousel navigation and playback
+   direction are conventionally not mirrored even in RTL products. */
+[dir='rtl'] .settings-back-btn svg,
+[dir='rtl'] .submit-btn svg {
+  transform: scaleX(-1);
+}
