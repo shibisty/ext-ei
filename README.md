@@ -1,5 +1,7 @@
 # Embed Inserter
 
+[![Patreon](https://c5.patreon.com/external/logo/become_a_patron_button.png)](https://www.patreon.com/cw/shibisty)
+
 A browser extension for quickly inserting and previewing content in a side
 panel/sidebar: images, video, audio, documents, `<iframe>` embeds, and plain
 links. Paste a link, paste `<iframe>` code, or drag/click to choose one or
@@ -402,3 +404,7 @@ itself doesn't implement.
 - Icons are simple placeholders — swap the PNGs in `icons/` for your own branding any time; they're copied into both build targets automatically.
 - The split divider's position (and every other setting) is stored per-browser-profile via `chrome.storage.local`, so it's shared across the popup and the side panel/sidebar, but not across devices.
 - A settings change made from a window's own settings tab is applied to that window directly (`App.applySettings`), not by waiting for the `storage.onChanged` event that write triggers — that event is still used, but only to sync a *different* open window/split-half. Relying on it for the same window that made the change turned out not to be safe: in Firefox specifically, a window-layout change (1 vs. 2 windows) only used to take effect after closing and reopening the sidebar, because the change event wasn't reliably delivered back to the very page that wrote it. `tests/ui/app.test.ts` guards this with an adapter that never fires `onChanged` at all.
+
+[![Patreon](https://c5.patreon.com/external/logo/become_a_patron_button.png)](https://www.patreon.com/cw/shibisty)
+
+If this project helps you, consider supporting its development on Patreon ❤️
