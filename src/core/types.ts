@@ -15,7 +15,8 @@ export type ContentKind = 'image' | 'video' | 'audio' | 'text' | 'doc' | 'iframe
 /** How the bytes behind a `src`/`text` value can be restored later. */
 export type ContentRef =
   | { type: 'handle'; key: string } // FileSystemFileHandle stored in IndexedDB (Chromium)
-  | { type: 'session' }; // bytes only ever existed for this page's lifetime (Firefox fallback)
+  | { type: 'blob'; key: string } // the file's own bytes stored as a Blob in IndexedDB — see BLOB_SIZE_LIMIT in platform/fileStore.ts
+  | { type: 'session' }; // bytes only ever existed for this page's lifetime (file too large for `blob`, or no handle on a browser/drop that doesn't support one)
 
 /**
  * A single inserted item. `src`/`text`/`handle` are session-only fields:
@@ -85,8 +86,26 @@ export interface SlotState {
 
 export const EMPTY_SLOT_STATE: SlotState = { items: [], activeIndex: 0 };
 
+/**
+ * A named, user-saved snapshot of one window's content (see `ui/presets.ts`)
+ * — "save this area as it is now, open it again later with one click".
+ * `items` is already in persisted shape (see `core/persistence.ts#toPersisted`)
+ * and owns independent copies of any handle/blob refs (see `duplicateItemRefs`)
+ * so editing or clearing the live window that it was saved from, or deleting
+ * the preset later, never affects the other.
+ */
+export interface Preset {
+  id: string;
+  name: string;
+  createdAt: number;
+  items: ContentItem[];
+  activeIndex: number;
+}
+
 export type Theme = 'light' | 'dark';
 export type WindowLayout = 1 | 2;
+/** UI text scale — see `--text-scale` in `styles/theme.css`, applied to every explicit font-size in the stylesheet. */
+export type TextSize = 'normal' | 'large' | 'xlarge';
 
 export interface Settings {
   theme: Theme;
@@ -96,6 +115,27 @@ export interface Settings {
   splitRatio: number;
   /** Seconds a slide stays on screen before a multi-item slideshow auto-advances (1-30). */
   autoplaySeconds: number;
+
+  // --- Accessibility ---
+  /** Disables CSS transitions/animations app-wide, on top of whatever the OS-level `prefers-reduced-motion` already does — see `data-reduce-motion` in `styles/theme.css`. */
+  reduceMotion: boolean;
+  /** Stronger color contrast and bolder borders/focus rings, layered on top of the light/dark theme rather than replacing it — see `data-high-contrast` in `styles/theme.css`. */
+  highContrast: boolean;
+  /** Scales every piece of UI text up — see `TextSize`. */
+  textSize: TextSize;
+  /** Keeps the slideshow's prev/next/dots/play-pause row always visible instead of auto-hiding on mouse idle (see `setupIdleNav` in `ui/panel.ts`) — useful for anyone who navigates by keyboard or screen reader rather than mouse movement. */
+  keepNavVisible: boolean;
+  /** Stops a multi-item slideshow from ever auto-advancing on its own — only manual prev/next/dots. Addresses WCAG 2.2.2 (content that moves/auto-updates needs a way to turn it off). */
+  disableAutoplay: boolean;
+  /**
+   * Whether the first-run accessibility setup + window tour (`ui/onboarding.ts`) has
+   * already been shown. Deliberately *not* part of `DEFAULT_SETTINGS` semantics alone —
+   * see the first-run detection in `settings/settings.ts#loadSettings`, which only
+   * defaults this to `false` when there was no settings record at all (a brand-new
+   * install), not merely because this one field happens to be missing (an existing
+   * user upgrading to a version that added it).
+   */
+  onboardingDone: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -104,6 +144,12 @@ export const DEFAULT_SETTINGS: Settings = {
   windowLayout: 1,
   splitRatio: 0.5,
   autoplaySeconds: 5,
+  reduceMotion: false,
+  highContrast: false,
+  textSize: 'normal',
+  keepNavVisible: false,
+  disableAutoplay: false,
+  onboardingDone: false,
 };
 
 /** Valid range for `Settings.autoplaySeconds` — enforced by the settings-panel `<select>`. */

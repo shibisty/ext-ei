@@ -54,11 +54,7 @@ describe('App — settings applied in the same window', () => {
 
     expect(root.querySelectorAll('.panel').length).toBe(1);
 
-    root.querySelector<HTMLButtonElement>('.settings-toggle-btn')!.click();
-    const layoutSelect = root.querySelector<HTMLSelectElement>('.layout-select');
-    expect(layoutSelect).toBeDefined();
-    layoutSelect!.value = '2';
-    layoutSelect!.dispatchEvent(new Event('change', { bubbles: true }));
+    root.querySelector<HTMLButtonElement>('.split-toggle-btn')!.click();
 
     // `patchSettings` is a promise chain (load -> save) followed by
     // `buildLayout()` mounting two fresh `Panel`s (each its own async
@@ -76,20 +72,33 @@ describe('App — settings applied in the same window', () => {
     const app = new App(root);
     await app.init();
 
-    root.querySelector<HTMLButtonElement>('.settings-toggle-btn')!.click();
-    const layoutSelect = () => root.querySelector<HTMLSelectElement>('.layout-select')!;
+    const toggle = () => root.querySelector<HTMLButtonElement>('.split-toggle-btn')!;
 
-    layoutSelect().value = '2';
-    layoutSelect().dispatchEvent(new Event('change', { bubbles: true }));
+    toggle().click();
     await flush();
     await flush();
     expect(root.querySelectorAll('.panel').length).toBe(2);
 
-    layoutSelect().value = '1';
-    layoutSelect().dispatchEvent(new Event('change', { bubbles: true }));
+    toggle().click();
     await flush();
     await flush();
     expect(root.querySelectorAll('.panel').length).toBe(1);
     expect(root.querySelector('.split-view')).toBeNull();
+  });
+
+  it('reflects the current layout on the split-toggle button (aria-pressed + active class)', async () => {
+    const root = document.createElement('div');
+    const app = new App(root);
+    await app.init();
+
+    const toggle = () => root.querySelector<HTMLButtonElement>('.split-toggle-btn')!;
+    expect(toggle().getAttribute('aria-pressed')).toBe('false');
+    expect(toggle().classList.contains('active')).toBe(false);
+
+    toggle().click();
+    await flush();
+    await flush();
+    expect(toggle().getAttribute('aria-pressed')).toBe('true');
+    expect(toggle().classList.contains('active')).toBe(true);
   });
 });

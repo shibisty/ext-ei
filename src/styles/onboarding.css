@@ -1,0 +1,181 @@
+/* --- First-run accessibility setup + window tour (see ui/onboarding.ts) --- */
+
+.onboarding-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+}
+
+/* Visually hidden but still readable by a screen reader — used for the
+   tour's step-change announcements. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* --- Phase 1: accessibility setup (reuses .settings-panel/.settings-row/
+   .settings-select for visual consistency with the real settings tab) --- */
+
+.onboarding-welcome {
+  z-index: 61;
+}
+
+/* `.settings-panel` (reused for visual consistency) sets `display: flex` as
+   an author-origin rule, which otherwise beats the user-agent `[hidden] {
+   display: none }` rule regardless of specificity — so without this, toggling
+   `welcomeEl.hidden` between phases would have no visible effect. */
+.onboarding-welcome[hidden] {
+  display: none;
+}
+
+.onboarding-welcome-subtitle {
+  font-size: 12px;
+  color: var(--text-dim);
+  line-height: 1.5;
+}
+
+.onboarding-welcome-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 6px;
+}
+
+.onboarding-btn {
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text);
+  font-size: 13px;
+  font-family: inherit;
+  padding: 8px 16px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.onboarding-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.onboarding-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.onboarding-btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #08131f;
+}
+
+.onboarding-btn-primary:hover {
+  color: #08131f;
+  filter: brightness(1.08);
+}
+
+.onboarding-btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-dim);
+  padding-inline: 8px;
+}
+
+.onboarding-btn[hidden] {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* --- Phase 2: window tour --- */
+
+.onboarding-tour {
+  position: fixed;
+  inset: 0;
+  z-index: 62;
+}
+
+.onboarding-tour[hidden] {
+  display: none;
+}
+
+/* The "spotlight": a transparent box positioned exactly over the current
+   step's target element, whose giant box-shadow darkens everything *except*
+   that box — a cutout effect without needing clip-path or an SVG mask. */
+.onboarding-spotlight {
+  position: fixed;
+  border-radius: 10px;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+  transition: top 0.2s ease, left 0.2s ease, width 0.2s ease, height 0.2s ease;
+}
+
+.onboarding-tooltip {
+  position: fixed;
+  width: 240px;
+  max-width: calc(100vw - 20px);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.onboarding-tooltip:focus {
+  outline: none;
+}
+
+.onboarding-tooltip-progress {
+  font-size: 11px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.onboarding-tooltip-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.onboarding-tooltip-body {
+  font-size: 12px;
+  color: var(--text-dim);
+  line-height: 1.5;
+}
+
+.onboarding-tooltip-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.onboarding-tooltip-actions .onboarding-btn-ghost:first-child {
+  margin-inline-end: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .onboarding-spotlight {
+    transition: none;
+  }
+}
+
+:root[data-reduce-motion='on'] .onboarding-spotlight {
+  transition: none;
+}

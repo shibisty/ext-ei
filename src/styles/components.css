@@ -15,7 +15,7 @@
   background: var(--bg-elevated);
   color: var(--text-dim);
   cursor: pointer;
-  transition: color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+  transition: color 0.15s ease, border-color 0.15s ease, transform 0.15s ease, opacity 0.2s ease;
 }
 
 .settings-toggle-btn:hover {
@@ -28,10 +28,10 @@
   height: 15px;
 }
 
-/* Sits just to the left of the settings gear; hidden by default and shown
-   only while some panel has a slide waiting on a re-granted file handle
-   permission — see `App.updateReconnectAllVisibility`. */
-.reconnect-all-btn {
+/* Opens the Presets overlay — always visible, like the gear, so it takes the
+   slot right next to it; the split toggle and reconnect-all are pushed one
+   slot further out each to make room. */
+.presets-toggle-btn {
   position: absolute;
   top: 10px;
   inset-inline-end: 42px;
@@ -46,7 +46,76 @@
   background: var(--bg-elevated);
   color: var(--text-dim);
   cursor: pointer;
-  transition: color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+  transition: color 0.15s ease, border-color 0.15s ease, opacity 0.2s ease;
+}
+
+.presets-toggle-btn:hover {
+  color: var(--accent);
+  border-color: var(--accent-dim);
+}
+
+.presets-toggle-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* Quick-access split-view (1-vs-2-windows) toggle, one slot further out than
+   the Presets icon. Unlike the reconnect-all button it's always visible
+   (it's a toggle, not a conditional affordance) — see
+   `App.updateSplitToggleButton` for the `.active` state. */
+.split-toggle-btn {
+  position: absolute;
+  top: 10px;
+  inset-inline-end: 74px;
+  z-index: 5;
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease, opacity 0.2s ease;
+}
+
+.split-toggle-btn:hover {
+  color: var(--accent);
+  border-color: var(--accent-dim);
+}
+
+.split-toggle-btn.active {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.split-toggle-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* Sits just to the left of the split toggle; hidden by default and shown
+   only while some panel has a slide waiting on a re-granted file handle
+   permission — see `App.updateReconnectAllVisibility`. */
+.reconnect-all-btn {
+  position: absolute;
+  top: 10px;
+  inset-inline-end: 106px;
+  z-index: 5;
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, transform 0.15s ease, opacity 0.2s ease;
 }
 
 .reconnect-all-btn:hover {
@@ -63,18 +132,44 @@
   display: none;
 }
 
-#app.settings-open .content {
+#app.settings-open .content,
+#app.presets-open .content {
   display: none;
 }
 
 #app.settings-open .settings-toggle-btn,
-#app.settings-open .reconnect-all-btn {
+#app.settings-open .split-toggle-btn,
+#app.settings-open .presets-toggle-btn,
+#app.settings-open .reconnect-all-btn,
+#app.presets-open .settings-toggle-btn,
+#app.presets-open .split-toggle-btn,
+#app.presets-open .presets-toggle-btn,
+#app.presets-open .reconnect-all-btn {
   display: none;
+}
+
+/* Auto-hides the icon row after mouse/keyboard inactivity (see
+   `App.setupIconRowAutoHide`), reclaiming the top padding reserved for it
+   below so hiding it actually gains usable space rather than just hiding
+   buttons over blank padding. `opacity`/`pointer-events` rather than
+   `display: none` so each button's own transition (see `.settings-toggle-
+   btn` etc.) can animate it, and so a `.reconnect-all-btn[hidden]` for an
+   unrelated reason still composes correctly underneath. Never applied
+   while `#app.settings-open`/`.presets-open` (those already hide the row
+   outright) or whenever `App.iconRowForcedVisible` says it shouldn't be
+   (the row simply never gets the class — see there). */
+#app.icons-idle .settings-toggle-btn,
+#app.icons-idle .split-toggle-btn,
+#app.icons-idle .presets-toggle-btn,
+#app.icons-idle .reconnect-all-btn {
+  opacity: 0;
+  pointer-events: none;
 }
 
 /* --- Settings panel --- */
 
-.settings-panel {
+.settings-panel,
+.presets-panel {
   position: absolute;
   inset: 0;
   display: flex;
@@ -116,7 +211,7 @@
 }
 
 .settings-title {
-  font-size: 14px;
+  font-size: calc(14px * var(--text-scale, 1));
   font-weight: 600;
 }
 
@@ -135,7 +230,7 @@
 }
 
 .settings-label {
-  font-size: 12px;
+  font-size: calc(12px * var(--text-scale, 1));
   color: var(--text-dim);
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -149,8 +244,267 @@
   border: 1px solid var(--border);
   background: var(--bg-elevated);
   color: var(--text);
-  font-size: 13px;
+  font-size: calc(13px * var(--text-scale, 1));
   cursor: pointer;
+}
+
+.settings-select:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Divides the settings tab's general controls from the accessibility group
+   below them — same visual language as `.settings-label`, just stronger, so
+   it reads as a section heading rather than another row. */
+.settings-section-title {
+  font-size: calc(11px * var(--text-scale, 1));
+  font-weight: 600;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.settings-restart-tour-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-dim);
+  font-size: calc(13px * var(--text-scale, 1));
+  font-family: inherit;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.settings-restart-tour-btn:hover {
+  color: var(--accent);
+  border-color: var(--accent-dim);
+}
+
+.settings-restart-tour-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* --- Presets panel --- */
+
+.presets-body {
+  gap: 10px;
+}
+
+.presets-empty {
+  color: var(--text-dim);
+  font-size: calc(13px * var(--text-scale, 1));
+  padding: 8px 2px;
+}
+
+.presets-save-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.presets-add-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--border);
+  background: transparent;
+  color: var(--text-dim);
+  font-size: calc(13px * var(--text-scale, 1));
+  font-family: inherit;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.presets-add-btn:hover {
+  color: var(--accent);
+  border-color: var(--accent-dim);
+}
+
+.presets-add-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.presets-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.preset-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+}
+
+.preset-row-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.preset-name {
+  font-size: calc(13px * var(--text-scale, 1));
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preset-name-input {
+  flex: 1;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--accent-dim);
+  background: var(--bg);
+  color: var(--text);
+  font-size: calc(13px * var(--text-scale, 1));
+  font-family: inherit;
+}
+
+.preset-meta {
+  font-size: calc(11px * var(--text-scale, 1));
+  color: var(--text-dim);
+}
+
+.preset-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.preset-action-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-dim);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.preset-action-btn:hover {
+  color: var(--accent);
+  border-color: var(--accent-dim);
+}
+
+.preset-action-btn svg {
+  width: 12px;
+  height: 12px;
+}
+
+.preset-open-btn {
+  color: var(--accent);
+  border-color: var(--accent-dim);
+}
+
+.presets-window-chooser {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 4px;
+}
+
+.presets-window-chooser-label {
+  font-size: calc(11px * var(--text-scale, 1));
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.presets-window-chooser-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.presets-window-btn {
+  flex: 1;
+  box-sizing: border-box;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text);
+  font-size: calc(12px * var(--text-scale, 1));
+  font-family: inherit;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.presets-window-btn:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.presets-name-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.presets-name-input {
+  flex: 1;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text);
+  font-size: calc(13px * var(--text-scale, 1));
+  font-family: inherit;
+}
+
+.presets-form-save-btn,
+.presets-form-cancel-btn {
+  flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text);
+  font-size: calc(12px * var(--text-scale, 1));
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.presets-form-save-btn {
+  color: var(--accent);
+  border-color: var(--accent-dim);
+}
+
+.presets-form-save-btn:hover,
+.presets-form-cancel-btn:hover {
+  border-color: var(--accent);
 }
 
 /* --- Split view (1 vs 2 windows) --- */
@@ -252,7 +606,7 @@
   border: 1px solid var(--border);
   background: rgba(0, 0, 0, 0.55);
   color: #fff;
-  font-size: 12px;
+  font-size: calc(12px * var(--text-scale, 1));
   cursor: pointer;
   transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
 }
@@ -317,7 +671,7 @@
   border: 1px solid var(--border);
   background: var(--bg-elevated);
   color: var(--text);
-  font-size: 13px;
+  font-size: calc(13px * var(--text-scale, 1));
   outline: none;
   transition: border-color 0.15s ease;
 }
@@ -357,7 +711,7 @@
 
 .panel-error {
   color: var(--danger);
-  font-size: 12px;
+  font-size: calc(12px * var(--text-scale, 1));
   flex-shrink: 0;
 }
 
@@ -424,11 +778,11 @@
 .empty-state .title {
   color: var(--text);
   font-weight: 600;
-  font-size: 13px;
+  font-size: calc(13px * var(--text-scale, 1));
 }
 
 .empty-state .subtitle {
-  font-size: 12px;
+  font-size: calc(12px * var(--text-scale, 1));
   max-width: 220px;
 }
 
@@ -634,7 +988,7 @@
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.55);
   color: #d8dbe2;
-  font-size: 10px;
+  font-size: calc(10px * var(--text-scale, 1));
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.2s ease;
@@ -666,7 +1020,7 @@ iframe.preview-media {
 }
 
 .audio-label {
-  font-size: 13px;
+  font-size: calc(13px * var(--text-scale, 1));
   color: var(--text-dim);
   word-break: break-all;
   text-align: center;
@@ -686,11 +1040,11 @@ audio {
 }
 
 .doc-icon {
-  font-size: 36px;
+  font-size: calc(36px * var(--text-scale, 1));
 }
 
 .doc-name {
-  font-size: 13px;
+  font-size: calc(13px * var(--text-scale, 1));
   color: var(--text-dim);
   word-break: break-all;
   text-align: center;
@@ -700,7 +1054,7 @@ audio {
 .doc-open {
   color: var(--accent);
   text-decoration: none;
-  font-size: 13px;
+  font-size: calc(13px * var(--text-scale, 1));
   padding: 6px 14px;
   border: 1px solid var(--accent-dim);
   border-radius: 999px;
@@ -714,7 +1068,7 @@ audio {
 }
 
 .doc-card .doc-hint {
-  font-size: 11px;
+  font-size: calc(11px * var(--text-scale, 1));
   color: var(--text-dim);
   max-width: 240px;
   text-align: center;
@@ -777,7 +1131,7 @@ audio {
   background: var(--bg-elevated);
   color: var(--text);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12px;
+  font-size: calc(12px * var(--text-scale, 1));
   border-radius: var(--radius-sm);
   box-sizing: border-box;
   /* File contents (code, logs, config) are conventionally LTR regardless of
@@ -795,7 +1149,7 @@ audio {
 }
 
 .preview-label {
-  font-size: 11px;
+  font-size: calc(11px * var(--text-scale, 1));
   color: var(--text-dim);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -853,7 +1207,7 @@ audio {
   border: none;
   background: transparent;
   color: var(--text-dim);
-  font-size: 11px;
+  font-size: calc(11px * var(--text-scale, 1));
   cursor: pointer;
   padding: 4px 8px;
   border-radius: 6px;

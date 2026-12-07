@@ -10,19 +10,26 @@ vi.mock('@/platform/fileStore', () => ({
   loadHandle: vi.fn(),
   saveHandle: vi.fn(),
   deleteHandle: vi.fn(),
+  loadBlob: vi.fn(),
+  saveBlob: vi.fn(),
+  deleteBlob: vi.fn(),
   makeKey: vi.fn(() => 'file-test-key'),
 }));
 
-import { toPersisted, hydrate, revokeIfBlob } from '@/core/persistence';
+import { toPersisted, hydrate, revokeIfBlob, duplicateItemRefs } from '@/core/persistence';
 import { resetRegistry } from '@/core/registry';
 import { registerDefaultModules } from '@/core/modules';
-import { loadHandle } from '@/platform/fileStore';
+import { loadHandle, saveHandle, loadBlob, saveBlob, makeKey } from '@/platform/fileStore';
 
 describe('persistence', () => {
   beforeEach(() => {
     resetRegistry();
     registerDefaultModules();
     vi.mocked(loadHandle).mockReset();
+    vi.mocked(saveHandle).mockReset();
+    vi.mocked(loadBlob).mockReset();
+    vi.mocked(saveBlob).mockReset();
+    vi.mocked(makeKey).mockReset().mockReturnValue('file-test-key');
   });
 
   describe('toPersisted', () => {
@@ -110,6 +117,93 @@ describe('persistence', () => {
       const item = { kind: 'text' as const, label: 'notes.txt', ref: { type: 'handle' as const, key: 'k' } };
       const result = await hydrate(item);
       expect(result?.text).toBe('hello world');
+    });
+
+    it('flags a blob ref as needing reselect when nothing was stored under that key', async () => {
+      vi.mocked(loadBlob).mockResolvedValue(null);
+      const item = { kind: 'image' as const, label: 'cat.png', ref: { type: 'blob' as const, key: 'missing' } };
+      const result = await hydrate(item);
+      expect(result?.needsReselect).toBe(true);
+    });
+
+    it('resolves a blob ref into a fresh object URL', async () => {
+      vi.mocked(loadBlob).mockResolvedValue(new Blob(['x'], { type: 'image/png' }));
+      const item = { kind: 'image' as const, label: 'cat.png', ref: { type: 'blob' as const, key: 'k' } };
+      const result = await hydrate(item);
+      expect(result?.needsReselect).toBeFalsy();
+      expect(result?.src).toMatch(/^blob:/);
+    });
+
+    it('decodes text for a text-kind item with a blob ref', async () => {
+      vi.mocked(loadBlob).mockResolvedValue(new Blob(['hello world'], { type: 'text/plain' }));
+      const item = { kind: 'text' as const, label: 'notes.txt', ref: { type: 'blob' as const, key: 'k' } };
+      const result = await hydrate(item);
+      expect(result?.text).toBe('hello world');
+    });
+  });
+
+  describe('duplicateItemRefs', () => {
+    it('leaves a ref-less item (a plain URL/iframe) unchanged', async () => {
+      const items = [{ kind: 'iframe' as const, src: 'https://example.com', label: 'example.com' }];
+      expect(await duplicateItemRefs(items)).toEqual(items);
+    });
+
+    it('duplicates a handle-ref item under a freshly-generated key', async () => {
+      const fakeHandle = { kind: 'file', name: 'cat.png' } as unknown as FileSystemFileHandle;
+      vi.mocked(loadHandle).mockResolvedValue(fakeHandle);
+      vi.mocked(makeKey).mockReturnValue('new-key');
+
+      const items = [{ kind: 'image' as const, label: 'cat.png', ref: { type: 'handle' as const, key: 'old-key' } }];
+      const result = await duplicateItemRefs(items);
+
+      expect(loadHandle).toHaveBeenCalledWith('old-key');
+      expect(saveHandle).toHaveBeenCalledWith('new-key', fakeHandle);
+      expect(result).toEqual([{ kind: 'image', label: 'cat.png', ref: { type: 'handle', key: 'new-key' } }]);
+    });
+
+    it('duplicates a blob-ref item under a freshly-generated key', async () => {
+      const fakeBlob = new Blob(['x'], { type: 'image/png' });
+      vi.mocked(loadBlob).mockResolvedValue(fakeBlob);
+      vi.mocked(makeKey).mockReturnValue('new-key');
+
+      const items = [{ kind: 'image' as const, label: 'cat.png', ref: { type: 'blob' as const, key: 'old-key' } }];
+      const result = await duplicateItemRefs(items);
+
+      expect(loadBlob).toHaveBeenCalledWith('old-key');
+      expect(saveBlob).toHaveBeenCalledWith('new-key', fakeBlob);
+      expect(result).toEqual([{ kind: 'image', label: 'cat.png', ref: { type: 'blob', key: 'new-key' } }]);
+    });
+
+    it('leaves a session-ref item’s key alone (nothing durable to duplicate)', async () => {
+      const items = [{ kind: 'image' as const, label: 'cat.png', ref: { type: 'session' as const } }];
+      const result = await duplicateItemRefs(items);
+      expect(result).toEqual(items);
+      expect(saveHandle).not.toHaveBeenCalled();
+      expect(saveBlob).not.toHaveBeenCalled();
+    });
+
+    it('falls back to the original (now-dangling) ref when the handle/blob is gone', async () => {
+      vi.mocked(loadHandle).mockResolvedValue(null);
+      const items = [{ kind: 'image' as const, label: 'cat.png', ref: { type: 'handle' as const, key: 'gone' } }];
+      const result = await duplicateItemRefs(items);
+      expect(result).toEqual(items);
+      expect(saveHandle).not.toHaveBeenCalled();
+    });
+
+    it('strips session-only fields (src/text/handle/needsReselect) from the duplicate, same as toPersisted', async () => {
+      vi.mocked(loadBlob).mockResolvedValue(new Blob(['x']));
+      const items = [
+        {
+          kind: 'image' as const,
+          label: 'cat.png',
+          src: 'blob:live-only',
+          needsReselect: false,
+          ref: { type: 'blob' as const, key: 'old-key' },
+        },
+      ];
+      const result = await duplicateItemRefs(items);
+      expect(result[0]).not.toHaveProperty('src');
+      expect(result[0]).not.toHaveProperty('needsReselect');
     });
   });
 

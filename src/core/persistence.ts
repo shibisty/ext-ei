@@ -1,6 +1,6 @@
 import type { ContentItem, SlotState } from './types';
 import { EMPTY_SLOT_STATE } from './types';
-import { loadHandle } from '@/platform/fileStore';
+import { loadHandle, saveHandle, deleteHandle, loadBlob, saveBlob, deleteBlob, makeKey } from '@/platform/fileStore';
 import { getModule } from './registry';
 
 /**
@@ -45,15 +45,93 @@ export async function hydrate(item: ContentItem | null | undefined): Promise<Con
     }
   }
 
+  if (item.ref.type === 'blob') {
+    try {
+      const blob = await loadBlob(item.ref.key);
+      if (!blob) return { ...item, needsReselect: true };
+      if (item.kind === 'text') {
+        const file = new File([blob], item.label || 'text file', { type: blob.type });
+        const text = await getModule('text')?.readText?.(file);
+        return { ...item, text };
+      }
+      return { ...item, src: URL.createObjectURL(blob) };
+    } catch {
+      return { ...item, needsReselect: true };
+    }
+  }
+
   // ref.type === 'session': bytes only ever existed for that page instance,
   // so there's nothing left to restore automatically.
   return { ...item, needsReselect: true };
+}
+
+/**
+ * Duplicates whatever durable bytes a handle/blob-backed item owns under a
+ * *fresh* key, so the copy is fully independent of wherever the item came
+ * from — used both when saving a preset (the live panel's slide and the
+ * preset must survive each other's later edits/deletes) and when opening
+ * one back into a panel (same reasoning, the other way). A `session`-ref
+ * item (or one with no ref at all, like a plain URL) has nothing durable to
+ * duplicate and is returned via `toPersisted` unchanged — for a `session`
+ * item that means the copy starts out already needing reselection, same as
+ * the original would after any reload.
+ */
+export async function duplicateItemRefs(items: ContentItem[]): Promise<ContentItem[]> {
+  return Promise.all(
+    items.map(async (item): Promise<ContentItem> => {
+      const persisted = toPersisted(item);
+      if (!persisted.ref) return persisted;
+
+      if (persisted.ref.type === 'handle') {
+        const handle = await loadHandle(persisted.ref.key);
+        if (!handle) return persisted; // nothing to duplicate; falls back to needsReselect on next hydrate
+        const key = makeKey();
+        await saveHandle(key, handle);
+        return { ...persisted, ref: { type: 'handle', key } };
+      }
+
+      if (persisted.ref.type === 'blob') {
+        const blob = await loadBlob(persisted.ref.key);
+        if (!blob) return persisted;
+        const key = makeKey();
+        await saveBlob(key, blob);
+        return { ...persisted, ref: { type: 'blob', key } };
+      }
+
+      return persisted; // 'session': no durable bytes to duplicate
+    }),
+  );
 }
 
 export function revokeIfBlob(item: ContentItem | null | undefined): void {
   if (item?.src?.startsWith('blob:')) {
     URL.revokeObjectURL(item.src);
   }
+}
+
+/**
+ * Releases whatever durable IndexedDB storage an item owns (a
+ * `FileSystemFileHandle` or a stored `Blob`) — best-effort, never throws.
+ * This is about the durable copy in `platform/fileStore`, not the in-memory
+ * object URL (`revokeIfBlob` handles that separately); callers that remove
+ * an item from the live UI generally want both. Shared by `Panel`'s own
+ * cleanup sites and by `core/presets.ts` deleting a saved preset.
+ */
+export function cleanupItemRefs(item: ContentItem | null | undefined): void {
+  if (item?.ref?.type === 'handle') deleteHandle(item.ref.key).catch(() => {});
+  if (item?.ref?.type === 'blob') deleteBlob(item.ref.key).catch(() => {});
+}
+
+/**
+ * Duplicates `items`' handle/blob refs under fresh keys (see
+ * `duplicateItemRefs`) and hydrates the result (see `hydrateList`) — turns a
+ * stored snapshot (a saved preset, or an undo/redo entry — see
+ * `core/presets.ts` and `core/undoHistory.ts`) into something ready to drop
+ * straight into a live window via `Panel.replaceAll`, fully independent of
+ * wherever it came from.
+ */
+export async function prepareSnapshotForWindow(items: ContentItem[]): Promise<ContentItem[]> {
+  return hydrateList(await duplicateItemRefs(items));
 }
 
 /** `toPersisted`, mapped over a whole slot's item list. */
