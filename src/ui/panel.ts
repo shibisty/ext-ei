@@ -4,10 +4,11 @@ import {
   toPersistedList,
   hydrateList,
   revokeIfBlob,
+  cleanupItemRefs,
   normalizeSlotState,
   clampSlotIndex,
 } from '@/core/persistence';
-import { saveHandle, deleteHandle, makeKey } from '@/platform/fileStore';
+import { saveHandle, saveBlob, makeKey, BLOB_SIZE_LIMIT } from '@/platform/fileStore';
 import { getStorage } from '@/platform/storage';
 import { t, type TranslationKey } from '@/i18n';
 import { icons } from './icons';
@@ -22,6 +23,10 @@ export interface PanelOptions {
   accept?: string;
   /** Initial slideshow auto-advance interval, in seconds (`Settings.autoplaySeconds`). Defaults to 5 if omitted. */
   autoplaySeconds?: number;
+  /** Accessibility: keeps the carousel nav always visible instead of auto-hiding on mouse idle (`Settings.keepNavVisible`). Defaults to `false`. */
+  keepNavVisible?: boolean;
+  /** Accessibility: stops the slideshow from ever auto-advancing on its own (`Settings.disableAutoplay`). Defaults to `false`. */
+  disableAutoplay?: boolean;
   /**
    * Called after every render with whether this panel currently has any
    * slide waiting on a re-granted file handle permission. Lets the
@@ -29,6 +34,21 @@ export interface PanelOptions {
    * see `hasPendingReconnect`.
    */
   onReconnectStateChange?: (pending: boolean) => void;
+  /**
+   * Called — and awaited — right before this panel's content changes in an
+   * undoable way (inserting, replacing, or removing a slide, or Clear),
+   * with the CURRENT items/active index, i.e. the state Ctrl+Z should
+   * restore. Deliberately awaited before the mutation proceeds: the
+   * app-level history this feeds (`core/undoHistory.ts`) needs to duplicate
+   * any handle/blob refs under fresh keys before this panel's own cleanup
+   * (`cleanupItemStorage`) can delete the originals a moment later — see
+   * `App`'s wiring for the full reasoning. Not called for mere navigation
+   * (`goTo`/autoplay advancing) or for `replaceAll` (its callers — Presets,
+   * and undo/redo itself — record history themselves beforehand, since
+   * `replaceAll` doubles as the undo/redo restore mechanism and recording
+   * through it too would make every undo also push a new undo step).
+   */
+  onBeforeContentChange?: (items: ContentItem[], activeIndex: number) => Promise<void>;
 }
 
 interface PanelElements {
@@ -110,11 +130,18 @@ export class Panel {
   /** Timer that re-arms `nav-idle` on the carousel controls after mouse activity — see `setupIdleNav`. */
   private navIdleTimer: ReturnType<typeof setTimeout> | null = null;
   private static readonly NAV_IDLE_MS = 1500;
+  /** Accessibility: when true, the carousel nav never gets the `nav-idle` class — see `setKeepNavVisible`. */
+  private keepNavVisible: boolean;
+  /** Accessibility: when true, `startAutoplay` always no-ops — see `setAutoplayEnabled`. */
+  private autoplayDisabled: boolean;
 
   constructor(private options: PanelOptions) {
     this.root = document.createElement('div');
     this.root.className = 'panel';
     this.autoplayMs = (options.autoplaySeconds ?? DEFAULT_AUTOPLAY_SECONDS) * 1000;
+    this.keepNavVisible = options.keepNavVisible ?? false;
+    this.autoplayDisabled = options.disableAutoplay ?? false;
+    if (this.autoplayDisabled) this.isPlaying = false;
   }
 
   /** Changes the slideshow's auto-advance interval (seconds) and restarts autoplay with it if a slideshow is currently playing. */
@@ -123,8 +150,41 @@ export class Panel {
     this.restartAutoplay();
   }
 
+  /**
+   * Accessibility: keeps the carousel's prev/next/dots/play-pause row always
+   * visible instead of letting `setupIdleNav` hide it on mouse idle. Turning
+   * it back off resumes the normal idle-hide behavior from its default
+   * (hidden) state, same as a freshly mounted panel.
+   */
+  setKeepNavVisible(keep: boolean): void {
+    this.keepNavVisible = keep;
+    if (this.navIdleTimer) {
+      clearTimeout(this.navIdleTimer);
+      this.navIdleTimer = null;
+    }
+    this.els.carouselBar.classList.toggle('nav-idle', !keep);
+  }
+
+  /**
+   * Accessibility: stops a multi-item slideshow from ever auto-advancing on
+   * its own — only manual prev/next/dots work. There's nothing left to
+   * play/pause in that state, so the play/pause button hides too (see
+   * `renderCarousel`) rather than sitting there doing nothing.
+   */
+  setAutoplayEnabled(enabled: boolean): void {
+    this.autoplayDisabled = !enabled;
+    this.isPlaying = enabled;
+    this.renderCarousel();
+    this.restartAutoplay();
+  }
+
   get element(): HTMLElement {
     return this.root;
+  }
+
+  /** The storage key this panel was constructed with — lets `App` map a `storageKey` (as recorded in an undo/redo entry, or passed to a Presets action) back to the right `Panel` instance. */
+  get storageKey(): string {
+    return this.options.storageKey;
   }
 
   async mount(parent: HTMLElement): Promise<void> {
@@ -353,14 +413,18 @@ export class Panel {
    * appended normally (replacing with more than one item at once wouldn't
    * mean anything unambiguous).
    */
+  /** Releases whatever durable storage a removed/replaced item owned (a FileSystemFileHandle or a stored Blob) — best-effort, never blocks on it. */
+  private cleanupItemStorage(item: ContentItem): void {
+    revokeIfBlob(item);
+    cleanupItemRefs(item);
+  }
+
   private async commitItem(item: ContentItem): Promise<void> {
     this.showError('');
+    await this.options.onBeforeContentChange?.(this.items, this.activeIndex);
     if (this.replacing && this.items.length > 0) {
       const old = this.items[this.activeIndex];
-      if (old) {
-        revokeIfBlob(old);
-        if (old.ref?.type === 'handle') deleteHandle(old.ref.key).catch(() => {});
-      }
+      if (old) this.cleanupItemStorage(old);
       this.items[this.activeIndex] = item;
       this.setReplacing(false);
     } else {
@@ -455,6 +519,7 @@ export class Panel {
       this.els.dotsWrap.appendChild(dot);
     }
 
+    this.els.playPauseBtn.hidden = this.autoplayDisabled;
     this.els.playPauseBtn.innerHTML = this.isPlaying ? icons.pause : icons.play;
     const playLabel = this.isPlaying ? t('carousel.pause') : t('carousel.play');
     this.els.playPauseBtn.title = playLabel;
@@ -472,11 +537,12 @@ export class Panel {
   }
 
   /** Removes just the active slide, unlike `clearBtn` which drops the whole list. */
-  private removeCurrentSlide(): void {
+  private async removeCurrentSlide(): Promise<void> {
+    if (this.items.length === 0) return;
+    await this.options.onBeforeContentChange?.(this.items, this.activeIndex);
     const [removed] = this.items.splice(this.activeIndex, 1);
     if (!removed) return;
-    revokeIfBlob(removed);
-    if (removed.ref?.type === 'handle') deleteHandle(removed.ref.key).catch(() => {});
+    this.cleanupItemStorage(removed);
     this.activeIndex = clampSlotIndex(this.activeIndex, this.items.length);
     this.render();
     this.restartAutoplay();
@@ -556,7 +622,7 @@ export class Panel {
     // things, skipping an extra slide (and, with only two items, looping
     // right back onto the video it just left).
     this.stopAutoplay();
-    if (!this.isPlaying || this.items.length <= 1) return;
+    if (this.autoplayDisabled || !this.isPlaying || this.items.length <= 1) return;
 
     const advance = () => {
       this.activeIndex = nextIndex(this.activeIndex, this.items.length);
@@ -618,6 +684,7 @@ export class Panel {
   }
 
   private togglePlay(): void {
+    if (this.autoplayDisabled) return;
     this.isPlaying = !this.isPlaying;
     this.renderCarousel();
     this.restartAutoplay();
@@ -651,8 +718,33 @@ export class Panel {
     }
   }
 
+  /**
+   * Entry point for any file with no FileSystemFileHandle to fall back on —
+   * a Ctrl+V-pasted file, or a drop that doesn't yield one (Firefox, or any
+   * source that just doesn't support it). Up to `BLOB_SIZE_LIMIT`, the
+   * file's own bytes are stored in IndexedDB (`ref: { type: 'blob' }`) so it
+   * survives a reload with nothing further needed; above that, falls back
+   * to the previous behavior — a session-only item that needs a manual
+   * "choose file again" after reload (`ref: { type: 'session' }`), since
+   * copying an arbitrarily large file's bytes into extension storage isn't
+   * something to do unconditionally.
+   */
   private async ingestSessionFile(file: File): Promise<void> {
     const { kind, label } = classifyFile(file);
+
+    if (file.size <= BLOB_SIZE_LIMIT) {
+      const key = makeKey();
+      await saveBlob(key, file);
+      if (kind === 'text') {
+        const text = await this.readText(file);
+        await this.commitItem({ kind, label, text, ref: { type: 'blob', key } });
+        return;
+      }
+      const src = URL.createObjectURL(file);
+      await this.commitItem({ kind, label, src, ref: { type: 'blob', key } });
+      return;
+    }
+
     if (kind === 'text') {
       const text = await this.readText(file);
       await this.commitItem({ kind, label, text, ref: { type: 'session' } });
@@ -753,6 +845,52 @@ export class Panel {
     return this.items.some((item) => !!item.needsReselect && !!item.handle);
   }
 
+  /**
+   * Read-only snapshot of this panel's current items + active index —
+   * "this window, as it is right now". Used by the Presets feature to
+   * capture what to save; doesn't touch anything, so the live panel keeps
+   * going exactly as before. The caller (`core/presets.ts#savePreset`) is
+   * responsible for duplicating any handle/blob refs before persisting —
+   * this panel's own copies stay exactly where they are.
+   */
+  getSnapshot(): { items: ContentItem[]; activeIndex: number } {
+    return { items: this.items, activeIndex: this.activeIndex };
+  }
+
+  /**
+   * Fully replaces this panel's content with `items`/`activeIndex` — used
+   * when opening a preset into this window. `items` must already be
+   * hydrated (ready to render immediately — see
+   * `core/presets.ts#openPresetItems`), and must already own independent
+   * handle/blob copies, since whatever this panel previously held is
+   * released right here, exactly like the Clear button.
+   */
+  async replaceAll(items: ContentItem[], activeIndex: number): Promise<void> {
+    this.showError('');
+    this.items.forEach((item) => this.cleanupItemStorage(item));
+    this.items = items;
+    this.activeIndex = clampSlotIndex(activeIndex, items.length);
+    this.render();
+    this.restartAutoplay();
+    try {
+      await this.persist();
+    } catch {
+      this.showError(t('error.saveFailed'));
+    }
+  }
+
+  /**
+   * A real, currently-mounted element to anchor a first-run tour step on
+   * (see `ui/onboarding.ts`). Both targets are visible even on a brand-new,
+   * empty panel — `insert-controls`/`form` shows whenever the panel has no
+   * content yet, and `dropzone` is the whole click-or-drop area including
+   * the empty-state hint — unlike, say, the "+ Add new" button, which only
+   * appears once a panel already has content.
+   */
+  getTourTarget(kind: 'input' | 'drop'): HTMLElement {
+    return kind === 'input' ? this.els.form : this.els.dropzone;
+  }
+
   // --- Event wiring --------------------------------------------------------
 
   private bindEvents(): void {
@@ -786,7 +924,7 @@ export class Panel {
         this.setControlsOpen(true);
       }
     });
-    this.els.removeSlideBtn.addEventListener('click', () => this.removeCurrentSlide());
+    this.els.removeSlideBtn.addEventListener('click', () => void this.removeCurrentSlide());
 
     // Clicking the empty state opens the file picker — this is now the only
     // way to browse for a file, since there's no separate upload button.
@@ -797,16 +935,17 @@ export class Panel {
     this.els.playPauseBtn.addEventListener('click', () => this.togglePlay());
 
     this.els.clearBtn.addEventListener('click', () => {
-      this.showError('');
-      this.items.forEach((item) => {
-        revokeIfBlob(item);
-        if (item.ref?.type === 'handle') deleteHandle(item.ref.key).catch(() => {});
-      });
-      this.items = [];
-      this.activeIndex = 0;
-      this.stopAutoplay();
-      void this.persist();
-      this.render();
+      if (this.items.length === 0) return;
+      void (async () => {
+        this.showError('');
+        await this.options.onBeforeContentChange?.(this.items, this.activeIndex);
+        this.items.forEach((item) => this.cleanupItemStorage(item));
+        this.items = [];
+        this.activeIndex = 0;
+        this.stopAutoplay();
+        void this.persist();
+        this.render();
+      })();
     });
 
     this.els.input.addEventListener('paste', () => {
@@ -840,6 +979,7 @@ export class Panel {
    */
   private setupIdleNav(): void {
     const reveal = () => {
+      if (this.keepNavVisible) return;
       this.els.carouselBar.classList.remove('nav-idle');
       if (this.navIdleTimer) clearTimeout(this.navIdleTimer);
       this.navIdleTimer = setTimeout(() => {
@@ -847,6 +987,7 @@ export class Panel {
       }, Panel.NAV_IDLE_MS);
     };
     const hideNow = () => {
+      if (this.keepNavVisible) return;
       if (this.navIdleTimer) clearTimeout(this.navIdleTimer);
       this.navIdleTimer = null;
       this.els.carouselBar.classList.add('nav-idle');

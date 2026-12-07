@@ -10,7 +10,7 @@ body {
   background: var(--bg);
   color: var(--text);
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-  font-size: 14px;
+  font-size: calc(14px * var(--text-scale, 1));
   overscroll-behavior: none;
 }
 
@@ -19,6 +19,36 @@ input,
 select {
   font-family: inherit;
   color: inherit;
+}
+
+/* Visible keyboard-focus ring on every interactive element — not just the
+   couple that happened to already have one. Doesn't fire on a mouse click,
+   only on focus reached via keyboard/assistive tech (`:focus-visible`). */
+button:focus-visible,
+select:focus-visible,
+input:focus-visible,
+a:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+:root[data-high-contrast='on'] button:focus-visible,
+:root[data-high-contrast='on'] select:focus-visible,
+:root[data-high-contrast='on'] input:focus-visible,
+:root[data-high-contrast='on'] a:focus-visible,
+:root[data-high-contrast='on'] [tabindex]:focus-visible {
+  outline-width: 3px;
+}
+
+/* --- Accessibility: reduce motion (`Settings.reduceMotion`) ---
+   A blunt, deliberate "turn it all off" rather than tuning individual
+   durations — on top of whatever the OS-level `prefers-reduced-motion`
+   media query already disables (see the loading-spinner/pulse rules in
+   components.css), for anyone who wants it regardless of their OS setting. */
+:root[data-reduce-motion='on'] * {
+  transition: none !important;
+  animation: none !important;
 }
 
 #app {
@@ -34,11 +64,19 @@ select {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  /* Extra top padding clears the always-visible settings gear (absolutely
-     positioned in the top-right corner) so it never overlaps the paste
-     input / submit button of the first panel. */
+  /* Extra top padding clears the icon row (absolutely positioned in the
+     top-right corner) so it never overlaps the paste input / submit button
+     of the first panel. Reclaimed down to the same padding as the other
+     three sides while that row is idle-hidden (see `#app.icons-idle` in
+     components.css and `App.setupIconRowAutoHide`) — the whole point of
+     auto-hiding it is to free up this space, not just hide the buttons. */
   padding: 40px 14px 14px;
   gap: 10px;
+  transition: padding-top 0.2s ease;
+}
+
+#app.icons-idle .content {
+  padding-top: 14px;
 }
 
 body.mode-popup #app {
@@ -55,5 +93,9 @@ body.mode-sidebar #app {
   .content {
     padding: 36px 8px 8px;
     gap: 6px;
+  }
+
+  #app.icons-idle .content {
+    padding-top: 8px;
   }
 }

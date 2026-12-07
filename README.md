@@ -1,5 +1,7 @@
 # Embed Inserter
 
+[![Patreon](https://c5.patreon.com/external/logo/become_a_patron_button.png)](https://www.patreon.com/cw/shibisty)
+
 A browser extension for quickly inserting and previewing content in a side
 panel/sidebar: images, video, audio, documents, `<iframe>` embeds, and plain
 links. Paste a link, paste `<iframe>` code, or drag/click to choose one or
@@ -12,6 +14,17 @@ insertion windows (top and bottom) at once.
 
 Built with **TypeScript** and **Vite**, tested with **Vitest**, and ships
 separate builds for **Chrome/Edge/Brave** and **Firefox** from one codebase.
+
+## Screenshots
+
+| | |
+| --- | --- |
+| ![Paste a link, paste `<iframe>` code, or drop a file to preview it instantly](docs/screenshots/01-empty-state.png) | ![A multi-item slideshow with auto-advance, play/pause, and prev/next/dot controls](docs/screenshots/02-slideshow.png) |
+| Paste a link, paste `<iframe>` code, or drop a file — it previews instantly. | Drop several files or links at once and they become an auto-advancing slideshow. |
+| ![Split view showing two independent insertion windows stacked vertically](docs/screenshots/03-split-view.png) | ![The Settings tab's Accessibility section: reduce motion, high contrast, text size, always-visible controls, disable auto-advance](docs/screenshots/04-settings-accessibility.png) |
+| Split view holds two independent windows at once, resizable by the handle between them. | **Accessibility settings** — reduce motion, high contrast, text size, always-visible slideshow controls, and disabling auto-advance, all in Settings. |
+| ![The first-run onboarding screen offering accessibility setup before anything else](docs/screenshots/05-onboarding-welcome.png) | ![The first-run onboarding tour spotlighting the paste-and-drop area](docs/screenshots/06-onboarding-tour.png) |
+| On first install, these same accessibility options are offered up front, before anything else. | A short, skippable spotlight tour then walks through the paste/drop area, the slideshow, and the settings gear. Replayable any time from Settings. |
 
 ## Migrating from the old plain-JS version
 
@@ -33,12 +46,17 @@ here either and is safe to remove.
 - **Edit an individual slide** — two small buttons in the footer of any inserted item let you **replace** just the active slide's content (pencil icon — opens the same paste-link/drop-file form, but swaps the current slide in place instead of adding a new one) or **remove** just the active slide (trash icon, shown only once there's more than one slide, so a slideshow never gets emptied down to nothing by accident). The pencil button is also the only way to close that form once it's open, however it got opened — clicking it again (it turns into an ✕ while open) cancels a replace-in-progress, or backs out of the "add new" form the same way. Both the replace/close pair leave every other slide untouched.
 - **Video loop toggle** — a small button on top of any inserted video toggles looping on/off; the choice is remembered with that item.
 - **Image zoom & pan** — scroll to zoom (centered on the cursor), drag to pan, double-click to reset. The zoom level and pan position are remembered per image, so switching to another slide and back (or reopening later) doesn't reset it.
-- **Split view** — show one insertion window, or two (top and bottom), each with its own paste field, drop/click area, and preview, so you can hold two things (or two slideshows) at once. The boundary between them is a drop handle you can drag to resize (also adjustable with the arrow keys for accessibility).
-- **Settings tab** — light/dark theme, **54 UI languages** (see below), how many windows to show (1 or 2), and the slideshow's auto-advance speed (1-30 seconds per slide). Every setting is a full-width dropdown. Changes apply immediately and stay in sync across every open popup/sidebar.
+- **Split view** — show one insertion window, or two (top and bottom), each with its own paste field, drop/click area, and preview, so you can hold two things (or two slideshows) at once. The boundary between them is a drop handle you can drag to resize (also adjustable with the arrow keys for accessibility). Toggled from its own quick-access icon next to the settings gear (not buried in the settings tab), and switching back and forth never loses whatever either window had — including a pasted file with no on-disk handle to re-read, now that it's backed by the IndexedDB blob store described in **Storage model** below.
+- **Presets** — save a window's current content (its slide list and which one is active) as a named preset from its own icon next to the gear, and bring it back later with one click. The list is unlimited and presets can be renamed or deleted; opening one fully replaces the target window's content, and in split view you're asked which window (top or bottom) each save/open applies to. Presets are fully independent of the window they were saved from — clearing or replacing that window afterward, or deleting the preset later, never affects the other.
+- **Undo/redo (Ctrl+Z / Ctrl+Y)** — one shared history across both windows, so Ctrl+Z always undoes whichever window's content changed most recently (insert, replace, remove-slide, Clear, or opening a preset), and Ctrl+Y (or Ctrl+Shift+Z) brings it forward again. Settings changes are never part of this history. Left alone while typing in a text field, so the browser's own native undo still works there.
+- **The icon row auto-hides** — the settings/presets/split-view/reconnect-all icons tucked in the top-right corner fade out after a moment of no mouse or keyboard activity (reclaiming the small strip of space reserved for them), and reappear instantly on movement, a click, or keyboard focus landing on one of them. Suppressed by the **always show slideshow controls** accessibility setting and during the first-run tour.
+- **Settings tab** — light/dark theme, **54 UI languages** (see below), the slideshow's auto-advance speed (1-30 seconds per slide), and an **Accessibility** section (see below). Every setting is a full-width dropdown. Changes apply immediately and stay in sync across every open popup/sidebar. (How many windows to show lives in its own quick-access icon instead — see **Split view** above.)
+- **Accessibility settings** — **reduce motion** (disables CSS transitions/animations app-wide, on top of whatever the OS already does), **high contrast** (stronger colors and bolder borders/focus rings, layered on the light/dark theme rather than replacing it), **text size** (normal/large/extra large, scales every piece of UI text), **always show slideshow controls** (keeps the prev/next/dots/play-pause row visible instead of auto-hiding — useful for keyboard/screen-reader navigation), and **stop slides from auto-advancing** (manual prev/next/dots only, addressing WCAG 2.2.2). Every interactive element also has a visible focus ring, strengthened further under high contrast.
+- **First-run onboarding** — a brand-new install shows the accessibility settings above *before* anything else, then a short, skippable spotlight tour of the paste/drop area, the multi-item slideshow, and the settings gear. Existing users upgrading to a version that adds this never see it unprompted; anyone can replay it any time via **Replay welcome tour** in the settings tab.
 - **Reconnect all** — a button next to the settings gear, shown only while some slide is waiting on a re-granted local-file permission (see **Storage model** below), reconnects every such slide across both windows (in split view) with one click instead of paging through the whole carousel and clicking "Reconnect" on each slide individually.
 - **Right-to-left layout** — Arabic, Hebrew, and Persian automatically flip the whole interface to RTL (mirrored layout via CSS logical properties, `<html dir="rtl">`), including form fields, buttons, and overlay positions. Carousel prev/next and play/pause icons deliberately keep their normal orientation even in RTL, since they express playback direction rather than reading direction.
 - **Works as a popup or a side panel/sidebar**, and remembers what you last inserted (in each window) between opens. Reopening with a previously-inserted local file shows a lightweight loading placeholder (icon, label, spinner) the instant the window opens, rather than a blank panel while that file's bytes are re-read from disk — the real preview swaps in as soon as it's ready.
-- **No file-size limit in practice** — only small metadata (kind, filename, and a reference) is ever written to extension storage, never file bytes. See [Storage model](#storage-model) below.
+- **No practical file-size limit for most files** — `chrome.storage.local` itself only ever holds small metadata (kind, filename, and a reference), never file bytes; a file with a reusable on-disk handle is simply re-read on demand. A Ctrl+V-pasted file, or any drop with no handle to fall back on, is the one exception: its bytes are copied into IndexedDB up to a 15 MB cap so it survives a reload, and above that it falls back to a session-only "choose file again" prompt instead. See [Storage model](#storage-model) below.
 - **Cross-browser**: one codebase builds a Chrome/Edge/Brave (Manifest V3, side panel) version and a Firefox (Manifest V3, sidebar) version.
 
 ### Supported languages
@@ -102,11 +120,36 @@ flag, and — for local files — a *reference*:
   Re-confirming still needs that one click no matter what — browsers
   require a user gesture for it and won't allow it to happen with no
   interaction at all.
-- **Uploaded / dropped files (Firefox, or any drop that doesn't yield a
-  file-system handle)** — Firefox doesn't implement the File System Access
-  API, so there's no persistent reference to keep. The file previews
-  instantly, but after a reload you'll see a **Choose file again** prompt
-  instead of the file reappearing automatically.
+- **Ctrl+V-pasted files, and uploaded/dropped files with no
+  `FileSystemFileHandle` to fall back on (Firefox, or any drop/paste source
+  that just doesn't yield one)** — up to 15 MB, the file's own bytes are
+  copied into IndexedDB as a `Blob` (`ref: { type: 'blob' }`), so it survives
+  a reload with nothing further needed — no handle, no re-confirm click,
+  no "choose file again." Opening a preset or undoing/redoing a change that
+  touches one of these items duplicates its stored bytes under a fresh key
+  first, so neither copy can end up corrupted or orphaned by the other's
+  later edits or deletions. Above 15 MB, copying the bytes into extension
+  storage unconditionally isn't something this does — those fall back to a
+  **session-only** item (`ref: { type: 'session' }`) that needs one click on
+  a **Choose file again** prompt after a reload, the same as before this
+  blob tier existed.
+
+**Presets** are stored the same way, under their own `chrome.storage.local`
+key (`embedInserter:presets`) — each preset is a name plus the same
+metadata-and-reference item list described above, not a copy of any file's
+bytes beyond what the reference tiers above already store. Saving a preset
+duplicates every handle/blob reference in the snapshot under a fresh key, so
+later clearing or replacing the window it was saved from (or editing another
+preset) can never corrupt or orphan it; deleting a preset releases its own
+duplicated references in turn.
+
+**Undo/redo** history is kept in memory only (two capped stacks, 50 entries
+each, one for undo and one for redo) — it's never written to
+`chrome.storage.local` and doesn't survive closing the extension. Every
+pushed entry duplicates its references the same way presets do, and an
+entry evicted off the end of a full stack (or cleared when a new action
+replaces the redo stack) has its duplicated references released
+immediately rather than left to leak.
 
 ## Install in Chrome / Edge / Brave (Chromium)
 
@@ -200,19 +243,22 @@ src/
 ├── core/                 Framework-agnostic logic — no DOM, no browser APIs
 │   ├── types.ts           Shared vocabulary: ContentItem, EmbedModule, Settings, ...
 │   ├── registry.ts         The module registry: resolveInput, classifyFile, renderItem
-│   ├── persistence.ts       toPersisted(List) / hydrate(List) / normalizeSlotState — strip & restore session-only fields, migrate old storage shape
+│   ├── persistence.ts       toPersisted(List) / hydrate(List) / normalizeSlotState — strip & restore session-only fields, migrate old storage shape; duplicateItemRefs/cleanupItemRefs/prepareSnapshotForWindow — the duplicate-on-snapshot-boundary helpers presets and undo/redo both build on
+│   ├── presets.ts            Named snapshots of a window's content: load/save/rename/delete, and openPresetItems (duplicate + hydrate a saved snapshot for dropping into a live window)
+│   ├── undoHistory.ts         UndoStack: a capped, storage-aware undo/redo entry stack (push/pop, evicts and releases the oldest entry past 50)
 │   └── modules/              One file per content type (image, video, audio, text, doc, iframe)
 ├── platform/              Thin wrappers around browser/extension APIs
 │   ├── browser.ts          Picks `browser.*` (Firefox) or `chrome.*` (Chromium) once
 │   ├── storage.ts           StorageAdapter interface + chrome-backed and in-memory implementations
-│   └── fileStore.ts          IndexedDB storage for FileSystemFileHandle references
+│   └── fileStore.ts          IndexedDB storage for FileSystemFileHandle references, plus a Blob store (saveBlob/loadBlob/deleteBlob, BLOB_SIZE_LIMIT) for pasted/handle-less files
 ├── settings/
 │   └── settings.ts         Load/save/patch settings, applies theme + language as a side effect
 ├── i18n/                  languages.ts (single source of truth for the 54 supported locales + RTL flag) + one dictionary file per language + a tiny t(key, vars) lookup
 ├── ui/                    DOM construction and event wiring
-│   ├── panel.ts             Panel: one self-contained insertion window (form + dropzone + preview)
+│   ├── panel.ts             Panel: one self-contained insertion window (form + dropzone + preview), plus getSnapshot()/replaceAll() for presets and undo/redo to read and restore its content
 │   ├── settingsPanel.ts       The settings tab UI
-│   ├── app.ts                Top-level orchestrator: 1 vs 2 panels, the split divider, the settings toggle
+│   ├── presetsPanel.ts         The Presets overlay: save-current-as-preset (with a top/bottom chooser in split view), and the saved list's open/rename/delete actions
+│   ├── app.ts                Top-level orchestrator: 1 vs 2 panels, the split divider, the settings/presets toggles, icon-row auto-hide, and the shared Ctrl+Z/Ctrl+Y undo/redo history
 │   ├── splitView.ts            Pure resize math + the draggable-divider DOM wiring
 │   ├── carousel.ts              Pure wrapping-index math (nextIndex/prevIndex) for the slideshow
 │   ├── zoomPan.ts               Image wheel-zoom / drag-pan behavior
@@ -294,6 +340,36 @@ storage key changing, which is what keeps popup, sidebar, and both split
 windows in sync for free whenever one of them inserts, reorders, or clears
 something.
 
+### Presets and undo/redo
+
+Both features are built on the same idea: a `Panel`'s content is just a list
+of `ContentItem`s plus an active index (`getSnapshot()`), and restoring one
+into a (possibly different) window is just `replaceAll(items, activeIndex)`.
+`core/presets.ts` and `core/undoHistory.ts` each store snapshots of that
+shape — named and unlimited for presets, capped at 50 entries per stack for
+undo/redo — and both route every snapshot through
+`persistence.ts#prepareSnapshotForWindow` before it's handed to
+`replaceAll`, which duplicates any handle/blob-backed item's storage under a
+fresh key first. That's what lets a preset, an undo entry, and the live
+panel it came from all hold onto the same file independently — clearing the
+panel, or deleting the preset, only ever releases its own copy.
+
+`Panel.replaceAll` deliberately does *not* fire the `onBeforeContentChange`
+hook that `commitItem`/`removeCurrentSlide`/Clear use to push a new undo
+entry — `replaceAll` is itself the mechanism undo/redo uses to restore a
+previous state, so having it also record history would make every undo push
+a new (incorrect) one. The one place that needs a `replaceAll` to be
+undoable — opening a preset into a window — calls `App.recordHistory(...)`
+itself immediately beforehand instead.
+
+`App` keeps one shared pair of `UndoStack` instances (one for undo, one for
+redo) across both panels, not one per window, and listens for Ctrl+Z/Ctrl+Y
+on its own
+root element rather than `document` — scoped the same way the icon-row
+auto-hide listener already is, so it never shadows a text input's native
+undo and never leaks across multiple `App` instances in tests that share one
+DOM.
+
 ### Adding a language
 
 `src/i18n/languages.ts` is the single source of truth: a `LANGUAGES` array of
@@ -326,12 +402,17 @@ parts in isolation:
   content type, including YouTube/Vimeo normalization and `<iframe>`
   extraction.
 - **`core/persistence`** — the strip-before-save / restore-on-load logic,
-  including the FileSystemFileHandle permission branches.
+  including the FileSystemFileHandle permission branches, plus
+  `duplicateItemRefs`/`cleanupItemRefs`/`prepareSnapshotForWindow` — the
+  duplicate-a-handle-or-blob-under-a-fresh-key helpers that presets and
+  undo/redo both rely on to keep their stored snapshots independent of the
+  live panel they came from.
 - **`core/modules`** — DOM rendering for individual modules (the video loop
   toggle, image viewer, PDF vs. generic document card).
 - **`platform/storage`** and **`platform/fileStore`** — the storage adapter
   and the IndexedDB-backed file handle store (via `fake-indexeddb`, since
-  jsdom doesn't implement IndexedDB).
+  jsdom doesn't implement IndexedDB), plus the blob store's
+  save/load/delete round trip and the `BLOB_SIZE_LIMIT` boundary.
 - **`settings`** and **`i18n`** — settings load/save/patch behavior
   (including `<html dir>` flipping to `rtl`/`ltr` as the language changes),
   and translation lookup, including an exhaustive check that every one of
@@ -390,7 +471,67 @@ parts in isolation:
   leftover segmented-button groups from the old theme/window-layout UI),
   the auto-advance speed select offers exactly the 1-30 second range, and
   changing any control persists it and reports the new value back through
-  `onChange`.
+  `onChange`; plus the Accessibility section's own controls (all 5 render,
+  each persists and reports back), the auto-advance speed select disabling
+  itself when auto-advance is off, and "Replay welcome tour" firing its
+  callback.
+- **`settings` (first-run detection)** — a brand-new install (no settings
+  record at all) defaults `onboardingDone` to `false`, while an existing
+  user upgrading to a version that adds the field (a partial settings
+  object already stored, just missing this one key) defaults it to `true`
+  instead — the two cases look identical *after* merging with defaults, so
+  this is checked before any merge happens; an explicit stored value always
+  wins either way. Also covers `applyAccessibility` reflecting
+  reduce-motion/high-contrast/text-size as `data-*` attributes on
+  `<html>`.
+- **`ui/panel.a11y`** — `disableAutoplay` stops the slideshow from ever
+  advancing on its own and hides the play/pause button (both as a
+  constructor option and via `setAutoplayEnabled`), and `keepNavVisible`
+  keeps the carousel controls row from ever getting the auto-hide class
+  (both as a constructor option and via `setKeepNavVisible`).
+- **`ui/onboarding`** — the accessibility-setup screen shows first with the
+  tour hidden; toggling a control during setup persists it immediately and
+  notifies the rest of the app; "Continue" moves to the tour, which steps
+  through all three targets (paste form, drop area, settings gear) and
+  finishes on the last step; "Skip tour" finishes immediately from either
+  phase; and finishing either way persists `onboardingDone: true`.
+- **`ui/panel.pasteBlob`** — a Ctrl+V-pasted file (no `FileSystemFileHandle`
+  available at all) is persisted through the blob store and survives a
+  simulated reload with no "choose file again" prompt, unlike the
+  session-only fallback it used to get unconditionally.
+- **`ui/app.layoutToggle`** — pasting a file into the bottom panel in split
+  view, then toggling back to single layout and back to split again,
+  doesn't lose that panel's content or leave it showing a reconnect/"choose
+  file again" card — the regression test for the original "split view
+  toggle loses my content" complaint.
+- **`core/presets`** — save/load/rename/delete against a mocked
+  `platform/fileStore`, and that `openPresetItems` duplicates every
+  handle/blob reference in the saved snapshot rather than handing back the
+  same keys the preset itself still owns.
+- **`core/undoHistory`** — `UndoStack` pushes and pops in LIFO order,
+  `canPop` reflects whether anything's left, `clear()` releases every
+  remaining entry's duplicated storage, and pushing past the 50-entry cap
+  evicts and releases the oldest entry rather than growing unbounded.
+- **`ui/app.presets`** — against real storage/IndexedDB: saving the current
+  window as a preset, clearing the window, and opening that preset back
+  restores its content exactly; renaming and deleting a preset both work
+  from the list; and in split layout, both saving and opening a preset show
+  the top/bottom window chooser and apply only to the chosen window.
+- **`ui/app.iconRowIdle`** — the icon row hides after a period of no
+  activity and reclaims the panel's top padding, reappears on a click or
+  mouse movement and re-hides after another idle period, stays visible the
+  entire time the "always show slideshow controls" accessibility setting or
+  the first-run tour is active, and — for a keyboard user — stays visible
+  while one of the four icons has focus and only resumes its idle countdown
+  once focus leaves.
+- **`ui/app.undoRedo`** — against real storage/IndexedDB: undoing and
+  redoing an insert, a Clear, and a slide removal each restore the exact
+  prior/next content; the undo/redo history is shared across both split-view
+  panels rather than kept separately per window; performing a new action
+  after an undo clears whatever was in the redo stack; Ctrl+Z/Ctrl+Y typed
+  into the paste text input triggers the browser's own native undo instead
+  of this app-level one; and opening a preset into a window is itself
+  undoable.
 
 Tests run under Vitest with a jsdom environment; `tests/setup.ts` adds a
 couple of small polyfills (`Blob#text()`, `URL.createObjectURL`) that jsdom
@@ -402,3 +543,7 @@ itself doesn't implement.
 - Icons are simple placeholders — swap the PNGs in `icons/` for your own branding any time; they're copied into both build targets automatically.
 - The split divider's position (and every other setting) is stored per-browser-profile via `chrome.storage.local`, so it's shared across the popup and the side panel/sidebar, but not across devices.
 - A settings change made from a window's own settings tab is applied to that window directly (`App.applySettings`), not by waiting for the `storage.onChanged` event that write triggers — that event is still used, but only to sync a *different* open window/split-half. Relying on it for the same window that made the change turned out not to be safe: in Firefox specifically, a window-layout change (1 vs. 2 windows) only used to take effect after closing and reopening the sidebar, because the change event wasn't reliably delivered back to the very page that wrote it. `tests/ui/app.test.ts` guards this with an adapter that never fires `onChanged` at all.
+
+[![Patreon](https://c5.patreon.com/external/logo/become_a_patron_button.png)](https://www.patreon.com/cw/shibisty)
+
+If this project helps you, consider supporting its development on Patreon ❤️

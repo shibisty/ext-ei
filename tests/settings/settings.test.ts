@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { MemoryStorageAdapter, setStorage } from '@/platform/storage';
+import { getStorage, MemoryStorageAdapter, setStorage } from '@/platform/storage';
 import { loadSettings, saveSettings, patchSettings } from '@/settings/settings';
 import { DEFAULT_SETTINGS } from '@/core/types';
 import { getLanguage } from '@/i18n';
@@ -57,5 +57,46 @@ describe('settings', () => {
     const settings = await loadSettings();
     expect(settings.language).toBe(DEFAULT_SETTINGS.language);
     expect(settings.theme).toBe('light');
+  });
+
+  describe('onboardingDone first-run detection', () => {
+    it('defaults to false on a brand-new install (nothing stored at all)', async () => {
+      const settings = await loadSettings();
+      expect(settings.onboardingDone).toBe(false);
+    });
+
+    it('defaults to true for an existing user upgrading (other settings stored, but not this field)', async () => {
+      // Simulates a pre-onboarding storage record: an object missing
+      // `onboardingDone` entirely, as if written by an older version.
+      const { theme, language, windowLayout, splitRatio, autoplaySeconds } = DEFAULT_SETTINGS;
+      await getStorage().set('embedInserter:settings', { theme, language, windowLayout, splitRatio, autoplaySeconds });
+      const settings = await loadSettings();
+      expect(settings.onboardingDone).toBe(true);
+    });
+
+    it('respects an explicit stored value either way', async () => {
+      await saveSettings({ ...DEFAULT_SETTINGS, onboardingDone: true });
+      expect((await loadSettings()).onboardingDone).toBe(true);
+
+      await saveSettings({ ...DEFAULT_SETTINGS, onboardingDone: false });
+      expect((await loadSettings()).onboardingDone).toBe(false);
+    });
+  });
+
+  describe('applyAccessibility', () => {
+    it('reflects reduceMotion, highContrast, and textSize as data attributes on <html>', async () => {
+      await saveSettings({ ...DEFAULT_SETTINGS, reduceMotion: true, highContrast: true, textSize: 'large' });
+      await loadSettings();
+      expect(document.documentElement.getAttribute('data-reduce-motion')).toBe('on');
+      expect(document.documentElement.getAttribute('data-high-contrast')).toBe('on');
+      expect(document.documentElement.getAttribute('data-text-size')).toBe('large');
+    });
+
+    it('defaults all three to off/normal', async () => {
+      await loadSettings();
+      expect(document.documentElement.getAttribute('data-reduce-motion')).toBe('off');
+      expect(document.documentElement.getAttribute('data-high-contrast')).toBe('off');
+      expect(document.documentElement.getAttribute('data-text-size')).toBe('normal');
+    });
   });
 });
